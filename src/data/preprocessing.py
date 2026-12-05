@@ -26,6 +26,33 @@ def add_derived_lifetime(df: pd.DataFrame, min_lifetime_sec: int = 300) -> pd.Da
     return df_copy
 
 
+def apply_synthetic_commitments(
+    df: pd.DataFrame,
+    commitment_prevalence: float = 0.0,
+    seed: int = 42
+) -> pd.DataFrame:
+    """Mark a deterministic fraction of VMs with lifetime >= 600h as 1-year reserved."""
+    if not 0.0 <= commitment_prevalence <= 1.0:
+        raise ValueError("commitment_prevalence must be between 0.0 and 1.0")
+    if "lifetime" not in df.columns:
+        raise ValueError("VM data must include lifetime to assign synthetic commitments")
+
+    df_copy = df.copy()
+    df_copy["existing_commitment"] = "none"
+
+    eligible_indices = df_copy.index[df_copy["lifetime"] >= 600.0]
+    n_assign = int(len(eligible_indices) * commitment_prevalence)
+    if n_assign:
+        selected_indices = np.random.RandomState(seed).choice(
+            eligible_indices,
+            size=n_assign,
+            replace=False
+        )
+        df_copy.loc[selected_indices, "existing_commitment"] = "1yr_reserved"
+
+    return df_copy
+
+
 def apply_lifetime_eligibility_filter(
     df: pd.DataFrame,
     min_lifetime_hours: float = 24.0,

@@ -5,8 +5,7 @@ Provides modular, safe, and memory-efficient data loading with chunking/sampling
 
 import os
 import pandas as pd
-from typing import Tuple, Dict, List, Optional
-
+from typing import Tuple, Dict, List, Optional, Any
 
 VMTABLE_HEADERS = [
     'vmid',
@@ -256,7 +255,8 @@ def load_category_stratified_vmtable(
 def load_cpu_readings(
     base_dir: str = ".",
     sample_size: Optional[int] = 100000,
-    target_vm_ids: Optional[List[str]] = None
+    target_vm_ids: Optional[List[str]] = None,
+    chunk_size: int = 100000
 ) -> Tuple[Optional[pd.DataFrame], Dict]:
     """
     Load trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv efficiently.
@@ -265,6 +265,7 @@ def load_cpu_readings(
         base_dir: Root directory of workspace
         sample_size: Number of initial rows to load (None for complete file)
         target_vm_ids: If provided, filters readings for specific VM IDs
+        chunk_size: Number of rows per chunk when filtering by target VM IDs
         
     Returns:
         (DataFrame, metadata_dict)
@@ -279,7 +280,44 @@ def load_cpu_readings(
 
     file_path = file_info["path"]
 
-    if sample_size is not None:
+    if target_vm_ids is not None:
+        if chunk_size <= 0:
+            raise ValueError("chunk_size must be greater than zero")
+
+        target_ids = set(target_vm_ids)
+        filtered_chunks = []
+        rows_read = 0
+        columns_frame = pd.DataFrame(columns=CPU_READINGS_HEADERS)
+        for chunk in pd.read_csv(
+            file_path,
+            header=None,
+            names=CPU_READINGS_HEADERS,
+            delimiter=',',
+            chunksize=chunk_size
+        ):
+            if sample_size is not None:
+                rows_remaining = sample_size - rows_read
+                if rows_remaining <= 0:
+                    del chunk
+                    break
+                if len(chunk) > rows_remaining:
+                    chunk = chunk.iloc[:rows_remaining]
+            rows_read += len(chunk)
+            columns_frame = chunk
+            matched_rows = chunk[chunk['vmid'].isin(target_ids)]
+            if not matched_rows.empty:
+                filtered_chunks.append(matched_rows.copy())
+            del matched_rows
+            del chunk
+
+        if filtered_chunks:
+            df = pd.concat(filtered_chunks, ignore_index=True)
+        else:
+            df = columns_frame.iloc[0:0].copy()
+        del filtered_chunks
+        del columns_frame
+        is_sample = sample_size is not None
+    elif sample_size is not None:
         df = pd.read_csv(
             file_path,
             header=None,
@@ -296,9 +334,6 @@ def load_cpu_readings(
             delimiter=','
         )
         is_sample = False
-
-    if target_vm_ids is not None and len(target_vm_ids) > 0:
-        df = df[df['vmid'].isin(target_vm_ids)].copy()
 
     metadata = {
         "loaded": True,

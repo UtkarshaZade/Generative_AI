@@ -1,0 +1,8 @@
+streamlit>=1.40
+plotly>=5.0
+google-cloud-compute>=1.19
+google-cloud-monitoring>=2.22
+google-auth>=2.35
+pandas>=2.2
+numpy>=1.26
+requests>=2.32

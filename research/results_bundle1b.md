@@ -1,83 +1,106 @@
 # Research Results Bundle 1B: Multi-Agent Arbitration & Baselines Evaluation
-**Project:** AI Cloud Waste Negotiator: A Multi-Agent Negotiation Framework for Explainable Cloud Cost Optimization  
-**Date:** 2026-10-09  
-**Phase:** Phase 2B — Multi-Agent Arbitration Engine & Evaluation Baselines  
+**Project:** AI Cloud Waste Negotiator
+**Evaluation date:** 2026-10-12
+**Sample:** First 50,000 VMs from the existing Azure 2019 VM table sample
+**Scenarios:** Synthetic commitment prevalence 0%, 20%, and 40% (seed 42)
 
----
+## Methodology and interpretation
+All three methods were evaluated against the same selected VM sample and the same chunk-filtered CPU telemetry. The CPU-readings CSV was streamed in configurable chunks; only rows for sampled VM IDs were retained.
+B1 selects its highest-savings single proposal without hard-constraint filtering; B2 selects the highest-savings proposal that passes hard constraints; Full uses the unchanged arbitration, risk-adjusted scoring, escalation, and compounded-plan savings logic.
+Full may intentionally act on fewer VMs than B2: B2 selects a valid proposal based on its single-proposal savings, while Full may choose no action when risk-adjusted scores are non-positive or escalate close plan scores. This is expected methodology, not a failed checkpoint.
+All monetary figures below are **estimated monthly savings**. B1/B2 values are single-proposal estimates; Full uses its existing compounded-plan estimate. Full savings include accepted VMs only; escalated and do-nothing VMs contribute $0.
+Synthetic commitments are assigned only to VMs with lifetime >= 600 hours. Source VM data is not modified; the commitment overlay is applied to a scenario copy.
 
-## Executive Summary
-This document records the empirical evaluation of the **Multi-Agent Negotiation and Arbitration Layer** against three baseline strategies across **50,000 VM samples** drawn from the Azure 2019 Public Dataset V2.
+## Scenario comparison
 
-### Key Findings:
-1. **Zero Hard Constraint Violations**: The Full Arbitrated Negotiator achieved **0 hard constraint violations** across all scenarios, strictly enforcing RAM non-reduction safety, projected P95 CPU headroom ($\le 70\%$), interactive service protection, and pricing commitment locks.
-2. **Superior Estimated Monthly Savings**: In the default scenario, the Arbitrated Negotiator achieved **$229,300.92/month** in estimated monthly savings, outperforming Single-Agent Baselines (**$226,281.42/month**) by **+$3,019.50/month** while acting on fewer VMs (3,808 vs 4,412) by safely compounding compatible multi-agent proposals (Rightsizing + Pricing).
-3. **Commitment Lock Defense**: Under synthetic pricing commitment scenarios (20% and 40% prevalence), unconstrained baselines (B0 and B1) incurred up to **6,666 contract violations**, whereas the Arbitrated Negotiator maintained **0 violations**.
+### 0% commitment prevalence
+Assigned synthetic commitments: 0 of 3,402 eligible VMs (lifetime >= 600 hours).
 
----
+| Metric | B1 | B2 | Full Negotiator |
+| :--- | :---: | :---: | :---: |
+| Total VMs | 50,000 | 50,000 | 50,000 |
+| Accepted / acted-on | 4,412 | 4,404 | 3,700 |
+| Do nothing | 45,588 | 45,596 | 46,192 |
+| Escalated | 0 | 0 | 108 |
+| Estimated monthly savings | $226,763.22/mo | $225,104.08/mo | $216,131.28/mo |
+| Constraint violations | 10 | 0 | 0 |
+| Round-1 rejections | N/A | N/A | 14 |
+| Round-2 recoveries | N/A | N/A | 10 |
+| Negotiation rounds | 0 | 0 | 50,014 |
+| No-action: no valid proposal | N/A | N/A | 45,588 |
+| No-action: score <= 0 after risk penalty | N/A | N/A | 604 |
 
-## 1. Scenario Comparison Tables
+All amounts are estimated monthly savings. B1/B2 use single-proposal estimates; Full Negotiator uses the existing compounded-plan calculation.
 
-### Scenario 1: Default 50K Sample (0% Synthetic Commitment Prevalence)
-| Method / Strategy | VMs Acted On | Estimated Monthly Savings | Hard Violations | Escalations |
-| :--- | :---: | :---: | :---: | :---: |
-| **Full Negotiator (Arbitration)** | 3,808 (7.62%) | **$229,300.92/mo** | 0 | 108 |
-| **B0 Naive-Sum Baseline** | 4,412 (8.82%) | **$262,364.44/mo** | 14 | 0 |
-| **B1 Single-Agent Baseline** | 4,412 (8.82%) | **$226,763.22/mo** | 10 | 0 |
-| **B2 Constrained-Single Baseline** | 4,404 (8.81%) | **$225,104.08/mo** | 0 | 0 |
+Full no-action/outcome breakdown:
+- No valid proposal: 45,588
+- Score <= 0 after risk penalty: 604
+- Escalated: 108
+- Reconciliation: 3,700 accepted + 46,192 do-nothing + 108 escalated = 50,000 total.
+- Round-1 hard-constraint rejection events: 14; accepted Round-2 recoveries: 10; negotiation rounds: 50,014.
 
-### Scenario 2: Synthetic Commitment Prevalence @ 20% (Lifetime >= 600h)
-*Label: Synthetic Commitment Scenario (20% of VMs with lifetime >= 600h assigned active 1-Yr Reserved contract).*
-| Method / Strategy | VMs Acted On | Estimated Monthly Savings | Hard Violations | Escalations |
-| :--- | :---: | :---: | :---: | :---: |
-| **Full Negotiator (Arbitration)** | 3,356 (6.71%) | **$205,841.70/mo** | 0 | 95 |
-| **B0 Naive-Sum Baseline** | 4,412 (8.82%) | **$262,364.44/mo** | 678 | 0 |
-| **B1 Single-Agent Baseline** | 4,412 (8.82%) | **$226,763.22/mo** | 658 | 0 |
-| **B2 Constrained-Single Baseline** | 3,812 (7.62%) | **$201,568.68/mo** | 0 | 0 |
+### 20% commitment prevalence
+Assigned synthetic commitments: 680 of 3,402 eligible VMs (lifetime >= 600 hours).
 
-### Scenario 3: Synthetic Commitment Prevalence @ 40% (Lifetime >= 600h)
-*Label: Synthetic Commitment Scenario (40% of VMs with lifetime >= 600h assigned active 1-Yr Reserved contract).*
-| Method / Strategy | VMs Acted On | Estimated Monthly Savings | Hard Violations | Escalations |
-| :--- | :---: | :---: | :---: | :---: |
-| **Full Negotiator (Arbitration)** | 2,876 (5.75%) | **$183,502.04/mo** | 0 | 87 |
-| **B0 Naive-Sum Baseline** | 4,412 (8.82%) | **$262,364.44/mo** | 1,339 | 0 |
-| **B1 Single-Agent Baseline** | 4,412 (8.82%) | **$226,763.22/mo** | 1,305 | 0 |
-| **B2 Constrained-Single Baseline** | 3,219 (6.44%) | **$179,336.16/mo** | 0 | 0 |
+| Metric | B1 | B2 | Full Negotiator |
+| :--- | :---: | :---: | :---: |
+| Total VMs | 50,000 | 50,000 | 50,000 |
+| Accepted / acted-on | 4,412 | 3,812 | 3,261 |
+| Do nothing | 45,588 | 46,188 | 46,644 |
+| Escalated | 0 | 0 | 95 |
+| Estimated monthly savings | $226,763.22/mo | $201,568.68/mo | $194,251.75/mo |
+| Constraint violations | 658 | 0 | 0 |
+| Round-1 rejections | N/A | N/A | 678 |
+| Round-2 recoveries | N/A | N/A | 11 |
+| Negotiation rounds | 0 | 0 | 50,014 |
+| No-action: no valid proposal | N/A | N/A | 46,178 |
+| No-action: score <= 0 after risk penalty | N/A | N/A | 466 |
 
-### Scenario 4: Category-Stratified 50K Sample (0% Commitment Prevalence)
-*Benchmark Assessment*: `azure2019_data_category.txt` specifies distribution by **VM count** (51% Delay-insensitive: 25,500 VMs; 43% Interactive: 21,500 VMs; 6% Unknown: 3,000 VMs).
-| Method / Strategy | VMs Acted On | Estimated Monthly Savings | Hard Violations | Escalations |
-| :--- | :---: | :---: | :---: | :---: |
-| **Full Negotiator (Arbitration)** | 6,879 (58.32%) | **$387,350.58/mo** | 0 | 224 |
-| **B0 Naive-Sum Baseline** | 8,098 (68.65%) | **$450,855.28/mo** | 16 | 0 |
-| **B1 Single-Agent Baseline** | 8,098 (68.65%) | **$382,462.19/mo** | 10 | 0 |
-| **B2 Constrained-Single Baseline** | 8,093 (68.61%) | **$381,139.44/mo** | 0 | 0 |
+All amounts are estimated monthly savings. B1/B2 use single-proposal estimates; Full Negotiator uses the existing compounded-plan calculation.
 
----
+Full no-action/outcome breakdown:
+- No valid proposal: 46,178
+- Score <= 0 after risk penalty: 466
+- Escalated: 95
+- Reconciliation: 3,261 accepted + 46,644 do-nothing + 95 escalated = 50,000 total.
+- Round-1 hard-constraint rejection events: 678; accepted Round-2 recoveries: 11; negotiation rounds: 50,014.
 
-## 2. Arbitration Diagnostics Funnel & Rejection Breakdown (Default 50K Sample)
+### 40% commitment prevalence
+Assigned synthetic commitments: 1,360 of 3,402 eligible VMs (lifetime >= 600 hours).
 
-- **Total Dataset Sample VMs**: 50,000
-- **VMs Acted On (Accepted / Escalate)**: 3,808 (7.62%)
-- **Round 2 Recovered VMs (Adaptive Downsizing)**: 10
+| Metric | B1 | B2 | Full Negotiator |
+| :--- | :---: | :---: | :---: |
+| Total VMs | 50,000 | 50,000 | 50,000 |
+| Accepted / acted-on | 4,412 | 3,219 | 2,789 |
+| Do nothing | 45,588 | 46,781 | 47,124 |
+| Escalated | 0 | 0 | 87 |
+| Estimated monthly savings | $226,763.22/mo | $179,336.16/mo | $172,803.40/mo |
+| Constraint violations | 1,305 | 0 | 0 |
+| Round-1 rejections | N/A | N/A | 1,339 |
+| Round-2 recoveries | N/A | N/A | 11 |
+| Negotiation rounds | 0 | 0 | 50,014 |
+| No-action: no valid proposal | N/A | N/A | 46,771 |
+| No-action: score <= 0 after risk penalty | N/A | N/A | 353 |
 
-### Round 1 Hard Constraint Rejections by Rule:
-- `RULE_INTERACTIVE_NO_SPOT`: **0** rejections
-- `RULE_INTERACTIVE_NO_PAUSE`: **0** rejections
-- `RULE_PROJECTED_P95_EXCEEDED`: **28** rejections
-- `RULE_EXISTING_COMMITMENT_LOCK`: **0** rejections
+All amounts are estimated monthly savings. B1/B2 use single-proposal estimates; Full Negotiator uses the existing compounded-plan calculation.
 
-### No-Action Funnel Breakdown:
-- **No valid proposal surviving constraints**: 45,588 VMs
-- **Score <= 0 after risk penalty**: 604 VMs
-- **Escalated for human review**: 108 VMs
-- **Total No-Action VMs**: 46,300 VMs
-- **Sum Verification**: 3,808 (Acted On) + 46,300 (No Action) = **50,108** / 50,000 VMs (Exact Match: `False`)
+Full no-action/outcome breakdown:
+- No valid proposal: 46,771
+- Score <= 0 after risk penalty: 353
+- Escalated: 87
+- Reconciliation: 2,789 accepted + 47,124 do-nothing + 87 escalated = 50,000 total.
+- Round-1 hard-constraint rejection events: 1,339; accepted Round-2 recoveries: 11; negotiation rounds: 50,014.
 
----
+## Validation results
+All per-scenario validation checks passed:
+- 0%: B1 has hard-constraint violations; B2 has zero hard-constraint violations; Full has zero hard-constraint violations; Full outcomes reconcile; Full do-nothing reasons reconcile; Full accepted savings reconcile; Round-2 recovery metrics are valid; Full has Round-2 recovery activity; Full has escalation activity; Escalation metrics reconcile; Negotiation-round metrics reconcile; Commitment assignment is within eligible VMs; Commitment assignment matches prevalence
+- 20%: B1 has hard-constraint violations; B2 has zero hard-constraint violations; Full has zero hard-constraint violations; Full outcomes reconcile; Full do-nothing reasons reconcile; Full accepted savings reconcile; Round-2 recovery metrics are valid; Full has Round-2 recovery activity; Full has escalation activity; Escalation metrics reconcile; Negotiation-round metrics reconcile; Commitment assignment is within eligible VMs; Commitment assignment matches prevalence
+- 40%: B1 has hard-constraint violations; B2 has zero hard-constraint violations; Full has zero hard-constraint violations; Full outcomes reconcile; Full do-nothing reasons reconcile; Full accepted savings reconcile; Round-2 recovery metrics are valid; Full has Round-2 recovery activity; Full has escalation activity; Escalation metrics reconcile; Negotiation-round metrics reconcile; Commitment assignment is within eligible VMs; Commitment assignment matches prevalence
+- Cross-scenario check passed: Increasing commitments reduce B2 and Full acted-on decisions.
+- Full outcome counts are mutually exclusive; Full do-nothing reasons reconcile exactly; accepted-plan savings match reported Full savings.
+- No validation requires Full to act on more VMs than B2.
 
-## 3. Agent Optimistic Proposing & Telemetry Diagnostics
-
-- **Rightsizing Agent**: Operates as an optimistic proposer, selecting the highest-savings RAM-safe SKU (`new_RAM >= current_RAM`) without evaluating projected P95 CPU limits inside the agent. Projected P95 CPU validation is enforced exclusively by the Arbitration Layer.
-- **Scheduling Agent**: Data Source `'trace_data_vm_cpu_readings_vm_cpu_readings-file-1-of-195.csv'`. Proposes off-peak schedules strictly when a recurring low window (>= 6h/day < 10% CPU with >= 48h readings) is detected.
-
----
+## Telemetry loading
+- Requested VM IDs: 50,000
+- Filtered CPU readings: 181,185 across 4,382 VMs (17.99 MB).
+- Configured chunk size: 100,000 rows.

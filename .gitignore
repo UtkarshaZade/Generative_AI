@@ -2,10 +2,15 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-.env
+.env*
+!.env.example
 
 *.csv
 *.zip
+data/app.db
+data/live_app.db
+data/notifications.db
+data/backups/
 
 scratch/
 .ipynb_checkpoints/
